@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { MAX_TOKENS } from '../src/sim.ts';
 import { PROMPTS, createGame, isComplete, nextPrompt, nextWord, ranking, roundWinner, scoreWord, words } from '../src/game.ts';
 
 test('words drop in prompt order then stop', () => {
@@ -66,4 +67,9 @@ test('ranking sorts by score then bot order', () => {
   scoreWord(g, 1, 2);
   scoreWord(g, 2, 3);
   assert.deepEqual(ranking(g), [2, 3, 0, 1]);
+});
+
+test('every prompt fits in the tank', () => {
+  // A prompt longer than the token cap would push a word out and the round could never finish.
+  for (const p of PROMPTS) assert.ok(p.split(' ').length <= MAX_TOKENS, p);
 });

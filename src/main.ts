@@ -1,6 +1,7 @@
 // Living fishtank: AI assistants drift through Matrix rain. A tap drops the next word of a prompt; the first bot
 // to eat it scores. Tap a bot to hear it.
 import { BOTS, loadImages } from './bots';
+import { bubbleTop } from './bubble';
 import { createGame, isComplete, nextPrompt, nextWord, ranking, roundWinner, scoreWord, words } from './game';
 import { createRain } from './rain';
 import { botScale, createWorld, dropToken, hitBot, resizeWorld, step } from './sim';
@@ -87,7 +88,8 @@ canvas.addEventListener('pointerdown', (e) => {
   hideHint();
   const i = hitBot(world, e.clientX, e.clientY);
   const lines = BOTS[i]?.lines;
-  if (lines) {
+  if (lines && roundEndsAt === null) {
+    // While the round's winner is answering, taps on bots do not talk over it.
     bubble = { bot: i, text: lines[Math.floor(Math.random() * lines.length)] ?? '', until: now() + 3 };
     return;
   }
@@ -196,8 +198,9 @@ function drawBubble(c: CanvasRenderingContext2D, t: number): void {
   const h = 32;
   const half = (b.size * botScale(b)) / 2;
   const bx = Math.max(8, Math.min(world.w - w - 8, b.x - w / 2));
-  let by = b.y - half - h - 10;
-  if (by < 8) by = b.y + half + 10;
+  // The HUD is HTML on top of the canvas, so a bubble drawn under it would be hidden.
+  const hud = Math.max(promptEl!.getBoundingClientRect().bottom, boardEl!.getBoundingClientRect().bottom);
+  const by = bubbleTop(b.y, half, h, hud + 8);
   c.fillStyle = 'rgba(0, 14, 5, 0.9)';
   c.strokeStyle = '#2bd96b';
   c.lineWidth = 1.5;

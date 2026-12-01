@@ -13,6 +13,10 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#000000" />
     <style>
+      :root {
+        /* the leaderboard's outer width; the prompt bar stops 12 px short of it */
+        --board: 170px;
+      }
       html,
       body {
         margin: 0;
@@ -47,7 +51,7 @@
         position: fixed;
         top: 10px;
         left: 16px;
-        right: 170px;
+        right: calc(var(--board) + 12px);
         margin: 0;
         font: 600 15px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
         color: #6dffa3;
@@ -72,7 +76,8 @@
         position: fixed;
         top: 38px;
         right: 12px;
-        min-width: 136px;
+        box-sizing: border-box;
+        width: calc(var(--board) - 12px);
         margin: 0;
         padding: 8px 10px;
         list-style: none;
@@ -113,7 +118,6 @@
       @media (max-width: 600px) {
         #prompt {
           font-size: 13px;
-          right: 160px;
         }
       }
       #hint {

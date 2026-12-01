@@ -152,8 +152,10 @@ export function step(world: World, dt: number, t: number, rand: () => number): B
     if (b.y < m || b.y > world.h - m) [b.y, b.vy] = [clamp(b.y, m, world.h - m), 0];
     b.grow = Math.max(0, b.grow - dt / GROW_SECONDS);
 
+    // A word has a body too. Without it, two equal bots racing to a word on the floor settle shoulder to shoulder
+    // with the word in the gap, out of reach of both, and the round never ends.
     const [food, best] = nearest(world.tokens, b);
-    if (food && best < hitRadius(b)) {
+    if (food && best < hitRadius(b) + 0.1 * b.size) {
       world.tokens = world.tokens.filter((tok) => tok !== food);
       b.grow = 1;
       wander(world, b, t, rand);

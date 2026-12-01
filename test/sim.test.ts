@@ -166,6 +166,13 @@ test('losers return to their own target after a token is eaten', () => {
   assert.ok(Math.hypot(loser.x - 50, loser.y - 400) < 40, `loser at ${loser.x},${loser.y}`);
 });
 
+test('a word between two bots on the floor still gets eaten', () => {
+  // Two equal bots racing to a word on the floor settle shoulder to shoulder with the word in the gap between them.
+  const wd = world([bot(300, 400, 112), bot(700, 400, 112)]);
+  dropToken(wd, 500, 790, 0);
+  assert.equal(run(wd, 60).length, 1);
+});
+
 test('hitBot picks topmost', () => {
   const wd = world([bot(500, 400), bot(510, 400)]);
   assert.equal(hitBot(wd, 505, 400), 1);
