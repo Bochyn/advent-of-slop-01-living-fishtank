@@ -135,7 +135,7 @@ async function start(c: CanvasRenderingContext2D): Promise<void> {
     const t = ms / 1000;
     const dt = Math.min(0.05, (ms - last) / 1000);
     last = ms;
-    for (const i of step(world, dt, t, Math.random)) {
+    for (const { bot: i } of step(world, dt, t, Math.random)) {
       const b = world.bots[i];
       if (b) pops.push({ x: b.x, y: b.y - b.size * 0.7, age: 0 });
     }

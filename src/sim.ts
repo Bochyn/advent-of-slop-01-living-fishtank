@@ -5,6 +5,8 @@ export const MAX_TOKENS = 12;
 const MAX_DT = 0.05; // a hidden tab comes back with a huge dt; never step further than this
 const GROW_SECONDS = 6;
 const SINK = 0.04; // tokens sink this fraction of the tank height per second
+const FLOOR = 24; // tokens come to rest this far above the bottom, so every word gets eaten eventually
+const PASSES = 4; // collision passes per step; a pile of three or more needs a few to settle
 
 export interface Bot {
   x: number;
@@ -23,6 +25,12 @@ export interface Token {
   x: number;
   y: number;
   vy: number;
+  word: number; // which word of the prompt this is; -1 for none
+}
+
+export interface Bite {
+  bot: number;
+  word: number;
 }
 
 export interface World {
@@ -33,6 +41,8 @@ export interface World {
 }
 
 export const botScale = (b: Bot): number => 1 + 0.35 * b.grow;
+// The round collision area of a bot: a little inside its drawn outline.
+export const hitRadius = (b: Bot): number => 0.4 * b.size * botScale(b);
 
 const botSize = (w: number, h: number): number => Math.max(48, Math.min(120, Math.min(w, h) * 0.14));
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -57,27 +67,62 @@ export function createWorld(w: number, h: number, count: number, rand: () => num
   return world;
 }
 
-export function dropToken(world: World, x: number, y: number): void {
-  world.tokens.push({ x, y, vy: SINK * world.h });
+export function dropToken(world: World, x: number, y: number, word = -1): void {
+  world.tokens.push({ x, y: Math.min(y, world.h - FLOOR), vy: SINK * world.h, word });
   if (world.tokens.length > MAX_TOKENS) world.tokens.shift();
 }
 
-// Advances the tank by dt seconds; returns the indices of bots that ate a token in this step.
-export function step(world: World, dt: number, t: number, rand: () => number): number[] {
+function nearest(tokens: Token[], b: Bot): [Token | undefined, number] {
+  let food: Token | undefined;
+  let best = Infinity;
+  for (const tok of tokens) {
+    const d = Math.hypot(tok.x - b.x, tok.y - b.y);
+    if (d < best) [best, food] = [d, tok];
+  }
+  return [food, best];
+}
+
+// Hitboxes: pushes overlapping bots apart and bounces them off each other. Mass grows with volume, so a bot that
+// just ate shoves the others aside.
+function collide(bots: Bot[]): void {
+  for (let i = 0; i < bots.length; i++) {
+    for (let j = i + 1; j < bots.length; j++) {
+      const a = bots[i]!;
+      const b = bots[j]!;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const d = Math.hypot(dx, dy);
+      const overlap = hitRadius(a) + hitRadius(b) - d;
+      if (overlap <= 0) continue;
+      // Two bots on the exact same spot have no direction between them: push them apart sideways.
+      const [nx, ny] = d > 1e-6 ? [dx / d, dy / d] : [1, 0];
+      const ma = botScale(a) ** 3;
+      const mb = botScale(b) ** 3;
+      a.x -= nx * overlap * (mb / (ma + mb));
+      a.y -= ny * overlap * (mb / (ma + mb));
+      b.x += nx * overlap * (ma / (ma + mb));
+      b.y += ny * overlap * (ma / (ma + mb));
+      const closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (closing < 0) {
+        const impulse = (-1.4 * closing) / (1 / ma + 1 / mb); // restitution 0.4: a soft bump
+        a.vx -= (impulse / ma) * nx;
+        a.vy -= (impulse / ma) * ny;
+        b.vx += (impulse / mb) * nx;
+        b.vy += (impulse / mb) * ny;
+      }
+    }
+  }
+}
+
+// Advances the tank by dt seconds; returns who ate which word in this step.
+export function step(world: World, dt: number, t: number, rand: () => number): Bite[] {
   dt = Math.min(dt, MAX_DT);
-  for (const tok of world.tokens) tok.y += tok.vy * dt;
-  world.tokens = world.tokens.filter((tok) => tok.y <= world.h + 20);
+  for (const tok of world.tokens) tok.y = Math.min(tok.y + tok.vy * dt, world.h - FLOOR);
 
   const maxSpeed = 0.35 * Math.max(world.w, world.h);
   const chaseSpeed = 0.25 * Math.max(world.w, world.h);
-  const ate: number[] = [];
-  world.bots.forEach((b, i) => {
-    let food: Token | undefined;
-    let best = Infinity;
-    for (const tok of world.tokens) {
-      const d = Math.hypot(tok.x - b.x, tok.y - b.y);
-      if (d < best) [best, food] = [d, tok];
-    }
+  for (const b of world.bots) {
+    const [food, best] = nearest(world.tokens, b);
     if (food) {
       // Steer straight at the token at a set speed. A spring here would trail a sinking token by c*v/k pixels
       // and never close in. The wander target stays untouched, so losers swim back to their own spot.
@@ -95,20 +140,27 @@ export function step(world: World, dt: number, t: number, rand: () => number): n
     if (speed > maxSpeed) [b.vx, b.vy] = [(b.vx / speed) * maxSpeed, (b.vy / speed) * maxSpeed];
     b.x += b.vx * dt;
     b.y += b.vy * dt;
+  }
+
+  for (let pass = 0; pass < PASSES; pass++) collide(world.bots);
+
+  const bites: Bite[] = [];
+  world.bots.forEach((b, i) => {
     // The glass: a fast eater would otherwise coast off-screen and grow where nobody sees it.
     const m = 0.4 * b.size;
     if (b.x < m || b.x > world.w - m) [b.x, b.vx] = [clamp(b.x, m, world.w - m), 0];
     if (b.y < m || b.y > world.h - m) [b.y, b.vy] = [clamp(b.y, m, world.h - m), 0];
     b.grow = Math.max(0, b.grow - dt / GROW_SECONDS);
 
-    if (food && best < 0.4 * b.size * botScale(b)) {
+    const [food, best] = nearest(world.tokens, b);
+    if (food && best < hitRadius(b)) {
       world.tokens = world.tokens.filter((tok) => tok !== food);
       b.grow = 1;
       wander(world, b, t, rand);
-      ate.push(i);
+      bites.push({ bot: i, word: food.word });
     }
   });
-  return ate;
+  return bites;
 }
 
 export function resizeWorld(world: World, w: number, h: number): void {
@@ -124,7 +176,7 @@ export function resizeWorld(world: World, w: number, h: number): void {
   }
   for (const tok of world.tokens) {
     tok.x = clamp(tok.x, 0, w);
-    tok.y = Math.min(tok.y, h);
+    tok.y = Math.min(tok.y, h - FLOOR);
     tok.vy = SINK * h;
   }
 }

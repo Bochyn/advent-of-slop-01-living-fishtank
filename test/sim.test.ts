@@ -6,6 +6,7 @@ import {
   createWorld,
   dropToken,
   hitBot,
+  hitRadius,
   resizeWorld,
   step,
   type Bot,
@@ -25,7 +26,7 @@ function world(bots: Bot[], w = 1000, h = 800): World {
 // Runs the world at 60 fps and returns every bot index that ate.
 function run(wd: World, seconds: number): number[] {
   const ate: number[] = [];
-  for (let i = 1; i <= seconds * 60; i++) ate.push(...step(wd, 1 / 60, i / 60, rand));
+  for (let i = 1; i <= seconds * 60; i++) ate.push(...step(wd, 1 / 60, i / 60, rand).map((bite) => bite.bot));
   return ate;
 }
 
@@ -60,11 +61,51 @@ test('growth fades to 0 within 7 s', () => {
   assert.equal(botScale(b), 1);
 });
 
-test('missed token sinks out', () => {
+test('token rests on the floor', () => {
   const wd = world([]);
-  dropToken(wd, 500, 790);
-  run(wd, 2);
-  assert.equal(wd.tokens.length, 0);
+  dropToken(wd, 500, 700);
+  run(wd, 10);
+  assert.equal(wd.tokens.length, 1);
+  assert.equal(wd.tokens[0]?.y, 800 - 24);
+});
+
+test('a bite reports the word', () => {
+  const wd = world([bot(100, 400)]);
+  dropToken(wd, 300, 400, 3);
+  const bites = [];
+  for (let i = 1; i <= 300; i++) bites.push(...step(wd, 1 / 60, i / 60, rand));
+  assert.deepEqual(bites, [{ bot: 0, word: 3 }]);
+});
+
+test('bots never overlap after a step', () => {
+  const wd = world([bot(500, 400), bot(505, 400), bot(500, 410)]);
+  step(wd, 1 / 60, 1 / 60, rand);
+  step(wd, 1 / 60, 2 / 60, rand);
+  for (let i = 0; i < 3; i++) {
+    for (let j = i + 1; j < 3; j++) {
+      const a = wd.bots[i]!;
+      const b = wd.bots[j]!;
+      const gap = Math.hypot(a.x - b.x, a.y - b.y) - (hitRadius(a) + hitRadius(b));
+      assert.ok(gap > -1, `bots ${i} and ${j} overlap by ${-gap}`);
+    }
+  }
+});
+
+test('bots at the same spot still separate', () => {
+  const wd = world([bot(500, 400), bot(500, 400)]);
+  step(wd, 1 / 60, 1 / 60, rand);
+  const [a, b] = wd.bots;
+  assert.ok(Math.hypot(a!.x - b!.x, a!.y - b!.y) > 1);
+  assert.ok(Number.isFinite(a!.x) && Number.isFinite(b!.y));
+});
+
+test('grown bot pushes harder', () => {
+  const big = bot(500, 400);
+  big.grow = 1;
+  const small = bot(530, 400);
+  const wd = world([big, small]);
+  step(wd, 1 / 60, 1 / 60, rand);
+  assert.ok(Math.abs(small.x - 530) > 2 * Math.abs(big.x - 500), `big moved ${big.x - 500}, small ${small.x - 530}`);
 });
 
 test('long dt does not teleport', () => {
