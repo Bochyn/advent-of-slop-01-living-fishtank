@@ -3,9 +3,11 @@
 
 export interface BotDef {
   name: string;
+  color: string; // for its words in the prompt bar and its row on the leaderboard
   open: string;
   closed: string;
-  lines: string[];
+  lines: string[]; // when tapped
+  answers: string[]; // when it wins a prompt; picked by prompt number, not at random
   pixel?: boolean; // moves in pixel steps instead of gliding
 }
 
@@ -59,6 +61,8 @@ const lid = (d: string, w = 3, color = '#111') =>
 export const BOTS: BotDef[] = [
   {
     name: 'Claude',
+    color: '#D77857',
+    answers: ["Done! I also refactored the ocean.", "Shipped. Plus 46 small extras.", "Minimal version: 900 lines."],
     pixel: true,
     open: claude('<rect x="28.4" y="36.8" width="5" height="14.7" fill="#000"/><rect x="66.7" y="36.8" width="5" height="14.7" fill="#000"/>'),
     closed: claude('<rect x="26.4" y="46" width="9" height="3" fill="#000"/><rect x="64.7" y="46" width="9" height="3" fill="#000"/>'),
@@ -66,6 +70,8 @@ export const BOTS: BotDef[] = [
   },
   {
     name: 'OpenBot',
+    color: '#CDBAF2',
+    answers: ["Merged while you were typing.", "Done in the background, as always.", "Closed it. Opened three more."],
     open: openBot(`<ellipse cx="33" cy="55" rx="13" ry="12" fill="#111" transform="rotate(-20 33 55)"/>
       <ellipse cx="67" cy="55" rx="13" ry="12" fill="#111" transform="rotate(-20 67 55)"/>
       <path d="M22 50 l20 -6 M24 60 l18 -8 M56 50 l20 -6 M58 60 l18 -8" stroke="#111" stroke-width="3" stroke-linecap="round"/>`),
@@ -74,12 +80,16 @@ export const BOTS: BotDef[] = [
   },
   {
     name: 'Muse',
+    color: '#EFEAE2',
+    answers: ["Here it is. Also a haiku.", "Done, in a cozy color palette.", "Finished. It rhymes now."],
     open: muse('<circle cx="42" cy="50" r="3.2" fill="#2a2a2a"/><circle cx="58" cy="50" r="3.2" fill="#2a2a2a"/>'),
     closed: muse(lid('M39 50 Q42 52.5 45 50 M55 50 Q58 52.5 61 50', 1.8, '#2a2a2a')),
     lines: ['I wrote a poem about that token.', 'Hold on, inspiration incoming.', 'Cozy mode: on.'],
   },
   {
     name: 'Grok Bot',
+    color: '#B4BCFF',
+    answers: ["Done. Hot take included.", "Shipped. Spicy mode stayed on.", "Done. Also read your timeline."],
     open: grokBot(`<rect x="40.5" y="36" width="13" height="26" rx="6.5" fill="#0b0b0b" transform="rotate(-22 47 49)"/>
       <rect x="67.5" y="23" width="13" height="26" rx="6.5" fill="#0b0b0b" transform="rotate(-22 74 36)"/>`),
     closed: grokBot(`<rect x="40.5" y="46.5" width="13" height="5" rx="2.5" fill="#0b0b0b" transform="rotate(-22 47 49)"/>
@@ -88,12 +98,16 @@ export const BOTS: BotDef[] = [
   },
   {
     name: 'Dots',
+    color: '#B862E3',
+    answers: ["Dots connected. Prompt solved.", "Done. Didn't even blink.", "Pattern found. Ship it."],
     open: dots,
     closed: dots, // too cool to blink
     lines: ['Connecting the dots.', 'Too cool to blink.', 'I see patterns. Mostly tokens.'],
   },
   {
     name: 'OpenClaw',
+    color: '#E0533A',
+    answers: ["EXFOLIATED. Task done.", "Done locally. Claws up.", "Shipped from your machine. Hi."],
     open: openClaw(`<circle cx="40" cy="42" r="6" fill="#111"/><circle cx="60" cy="42" r="6" fill="#111"/>
       <circle cx="42" cy="40" r="2" fill="#fff"/><circle cx="62" cy="40" r="2" fill="#fff"/>`),
     closed: openClaw(lid('M34 43 Q40 47 46 43 M54 43 Q60 47 66 43')),

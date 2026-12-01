@@ -127,6 +127,15 @@ test('resize keeps bots inside', () => {
   for (const t of wd.tokens) assert.ok(t.x >= 0 && t.x <= 300 && t.y <= 500);
 });
 
+test('resize keeps the layout', () => {
+  const wd = world([bot(500, 400), bot(900, 200)]);
+  dropToken(wd, 250, 200, 0);
+  resizeWorld(wd, 300, 500);
+  assert.deepEqual([wd.bots[0]!.x, wd.bots[0]!.y], [150, 250]);
+  assert.deepEqual([wd.bots[1]!.x, wd.bots[1]!.y], [270, 125]);
+  assert.equal(wd.tokens[0]!.x, 75);
+});
+
 test('token cap drops oldest', () => {
   const wd = world([]);
   for (let i = 0; i <= MAX_TOKENS; i++) dropToken(wd, i * 10, 100);

@@ -41,8 +41,8 @@ export interface World {
 }
 
 export const botScale = (b: Bot): number => 1 + 0.35 * b.grow;
-// The round collision area of a bot: a little inside its drawn outline.
-export const hitRadius = (b: Bot): number => 0.4 * b.size * botScale(b);
+// The round collision (and tap) area of a bot: roughly its drawn outline.
+export const hitRadius = (b: Bot): number => 0.45 * b.size * botScale(b);
 
 const botSize = (w: number, h: number): number => Math.max(48, Math.min(120, Math.min(w, h) * 0.14));
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -163,19 +163,23 @@ export function step(world: World, dt: number, t: number, rand: () => number): B
   return bites;
 }
 
+// Scales everything to the new tank, so a rotated phone keeps the layout instead of piling bots on one wall.
 export function resizeWorld(world: World, w: number, h: number): void {
+  const sx = world.w > 0 ? w / world.w : 1; // a tank that started 0 px wide or tall has no layout to keep
+  const sy = world.h > 0 ? h / world.h : 1;
   world.w = w;
   world.h = h;
   const m = Math.min(w, h) * 0.12;
   for (const b of world.bots) {
     b.size = botSize(w, h);
-    b.x = clamp(b.x, 0, w);
-    b.y = clamp(b.y, 0, h);
-    b.tx = clamp(b.tx, m, w - m);
-    b.ty = clamp(b.ty, m, h - m);
+    b.x = clamp(b.x * sx, 0, w);
+    b.y = clamp(b.y * sy, 0, h);
+    b.tx = clamp(b.tx * sx, m, w - m);
+    b.ty = clamp(b.ty * sy, m, h - m);
   }
   for (const tok of world.tokens) {
-    tok.x = clamp(tok.x, 0, w);
+    tok.x = clamp(tok.x * sx, 0, w);
+    tok.y *= sy;
     tok.y = Math.min(tok.y, h - FLOOR);
     tok.vy = SINK * h;
   }
@@ -185,7 +189,7 @@ export function resizeWorld(world: World, w: number, h: number): void {
 export function hitBot(world: World, x: number, y: number): number {
   for (let i = world.bots.length - 1; i >= 0; i--) {
     const b = world.bots[i]!;
-    if (Math.hypot(x - b.x, y - b.y) < 0.45 * b.size * botScale(b)) return i;
+    if (Math.hypot(x - b.x, y - b.y) < hitRadius(b)) return i;
   }
   return -1;
 }

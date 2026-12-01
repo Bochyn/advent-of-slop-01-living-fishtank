@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Living fishtank: agents in the Matrix</title>
-    <meta name="description" content="Claude, Grok Bot, OpenClaw and friends swim through Matrix rain. Drop a token and watch them race for it. Day 1 of Advent of AI Slop." />
+    <meta name="description" content="Claude, Grok Bot, OpenClaw and friends swim through Matrix rain. Tap to drop the next word of a prompt, watch them race for it, and see who tops the leaderboard. Day 1 of Advent of AI Slop." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Living fishtank: agents in the Matrix" />
-    <meta property="og:description" content="Claude, Grok Bot, OpenClaw and friends swim through Matrix rain. Drop a token and watch them race for it." />
+    <meta property="og:description" content="Claude, Grok Bot, OpenClaw and friends swim through Matrix rain. Tap to drop the next word of a prompt and watch them race for it." />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
     <meta property="og:image" content="%VITE_SITE_URL%/preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -43,6 +43,79 @@
         letter-spacing: 0.14em;
         text-transform: uppercase;
       }
+      #prompt {
+        position: fixed;
+        top: 10px;
+        left: 16px;
+        right: 170px;
+        margin: 0;
+        font: 600 15px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #6dffa3;
+        text-shadow: 0 0 6px #000, 0 0 2px #000;
+        pointer-events: none;
+      }
+      #prompt .todo {
+        color: #2f7a4c;
+      }
+      #prompt .next {
+        color: #c9ffd9;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      #prompt .falling {
+        color: #9dffbf;
+      }
+      #prompt .win {
+        font-weight: 800;
+      }
+      #board {
+        position: fixed;
+        top: 38px;
+        right: 12px;
+        min-width: 136px;
+        margin: 0;
+        padding: 8px 10px;
+        list-style: none;
+        font: 12px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #8fdcab;
+        background: rgba(0, 12, 5, 0.72);
+        border: 1px solid #1d5a35;
+        border-radius: 6px;
+        pointer-events: none;
+      }
+      #board::before {
+        content: 'tokens eaten';
+        display: block;
+        margin-bottom: 2px;
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #3f9a64;
+      }
+      #board li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #board .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+      }
+      #board b {
+        margin-left: auto;
+        font-weight: 600;
+      }
+      #board .lead {
+        color: #eafff0;
+        font-weight: 700;
+      }
+      @media (max-width: 600px) {
+        #prompt {
+          font-size: 13px;
+          right: 160px;
+        }
+      }
       #hint {
         display: block;
         transition: opacity 1.5s;
@@ -58,9 +131,11 @@
     <!-- day: the day of December this was made for, 1 to 24. -->
     <advent-badge day="1"></advent-badge>
     <main id="app"></main>
+    <p id="prompt" aria-live="polite"></p>
+    <ol id="board" aria-label="Tokens eaten"></ol>
     <p id="label">
       <b>Living fishtank</b> · agents in the Matrix
-      <span id="hint">Tap to drop a token. Tap a bot to hear it.</span>
+      <span id="hint">Tap to drop the next word. First bite scores.</span>
     </p>
   </body>
 </html>

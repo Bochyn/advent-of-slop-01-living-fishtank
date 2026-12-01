@@ -1,11 +1,17 @@
-// Living fishtank: AI assistants drift through Matrix rain. Tap to drop a token, tap a bot to hear it.
+// Living fishtank: AI assistants drift through Matrix rain. A tap drops the next word of a prompt; the first bot
+// to eat it scores. Tap a bot to hear it.
 import { BOTS, loadImages } from './bots';
+import { createGame, isComplete, nextPrompt, nextWord, ranking, roundWinner, scoreWord, words } from './game';
 import { createRain } from './rain';
 import { botScale, createWorld, dropToken, hitBot, resizeWorld, step } from './sim';
 
 const app = document.querySelector<HTMLElement>('#app');
 const hint = document.querySelector<HTMLElement>('#hint');
-if (app === null || hint === null) throw new Error('Missing #app or #hint in index.html');
+const promptEl = document.querySelector<HTMLElement>('#prompt');
+const boardEl = document.querySelector<HTMLElement>('#board');
+if (app === null || hint === null || promptEl === null || boardEl === null) {
+  throw new Error('Missing #app, #hint, #prompt or #board in index.html');
+}
 const canvas = document.createElement('canvas');
 app.append(canvas);
 const ctx = canvas.getContext('2d');
@@ -13,6 +19,8 @@ if (ctx === null) throw new Error('Canvas 2D is not available');
 
 const rain = createRain();
 const world = createWorld(innerWidth, innerHeight, BOTS.length, Math.random);
+const game = createGame(BOTS.length);
+let roundEndsAt: number | null = null;
 let dpr = 1;
 
 function fit(): void {
@@ -32,34 +40,109 @@ interface Pop {
   x: number;
   y: number;
   age: number;
+  text: string;
+  color: string;
 }
 const pops: Pop[] = [];
 let bubble: { bot: number; text: string; until: number } | null = null;
 const blinkAt = BOTS.map(() => 1 + Math.random() * 4);
 const now = (): number => performance.now() / 1000;
 
+function el(tag: string, text: string, className = '', color = ''): HTMLElement {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  if (color) node.style.color = color;
+  return node;
+}
+
+// The prompt bar (eaten words in the eater's color, the next word underlined) and the leaderboard.
+function renderHud(): void {
+  const parts: Node[] = [document.createTextNode('> ')];
+  words(game).forEach((word, i) => {
+    const owner = game.owners[i];
+    const def = owner === null || owner === undefined ? undefined : BOTS[owner];
+    const state = def ? '' : i < game.dropped ? 'falling' : i === game.dropped ? 'next' : 'todo';
+    parts.push(el('span', word, state, def?.color), document.createTextNode(' '));
+  });
+  const winner = isComplete(game) ? BOTS[roundWinner(game)] : undefined;
+  if (winner) parts.push(el('span', `✓ ${winner.name}`, 'win', winner.color));
+  promptEl!.replaceChildren(...parts);
+
+  boardEl!.replaceChildren(
+    ...ranking(game).map((i, rank) => {
+      const def = BOTS[i];
+      const score = game.scores[i] ?? 0;
+      const row = el('li', '', rank === 0 && score > 0 ? 'lead' : '');
+      const dot = el('i', '', 'dot');
+      dot.style.background = def?.color ?? '#fff';
+      row.append(dot, el('span', def?.name ?? ''), el('b', String(score)));
+      return row;
+    }),
+  );
+}
+renderHud();
+
 canvas.addEventListener('pointerdown', (e) => {
   hideHint();
   const i = hitBot(world, e.clientX, e.clientY);
   const lines = BOTS[i]?.lines;
-  if (lines) bubble = { bot: i, text: lines[Math.floor(Math.random() * lines.length)] ?? '', until: now() + 3 };
-  else dropToken(world, e.clientX, e.clientY);
+  if (lines) {
+    bubble = { bot: i, text: lines[Math.floor(Math.random() * lines.length)] ?? '', until: now() + 3 };
+    return;
+  }
+  const word = nextWord(game); // null once the whole prompt is in the tank
+  if (word === null) return;
+  dropToken(world, e.clientX, e.clientY, word);
+  renderHud();
 });
+
+// Feeds the game with this frame's bites; ends the round when the prompt is fully eaten.
+function scoreBites(bites: { bot: number; word: number }[], t: number): void {
+  for (const { bot, word } of bites) {
+    const b = world.bots[bot];
+    const def = BOTS[bot];
+    if (!b || !def || !scoreWord(game, word, bot)) continue;
+    pops.push({ x: b.x, y: b.y - b.size * 0.7, age: 0, text: `+1 ${def.name}`, color: def.color });
+    renderHud();
+    if (isComplete(game) && roundEndsAt === null) {
+      const w = roundWinner(game);
+      const answers = BOTS[w]?.answers ?? [];
+      bubble = { bot: w, text: answers[game.prompt % answers.length] ?? '', until: t + 4 };
+      roundEndsAt = t + 4.5;
+    }
+  }
+  if (roundEndsAt !== null && t > roundEndsAt) {
+    roundEndsAt = null;
+    nextPrompt(game);
+    renderHud();
+  }
+}
 
 const mono = 'ui-monospace, SFMono-Regular, Menlo, monospace';
 
+// Falling words: glowing text with a soft halo.
 function drawTokens(c: CanvasRenderingContext2D, t: number): void {
+  const ws = words(game);
+  c.font = `700 16px ${mono}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
   for (const tk of world.tokens) {
-    const r = 18 + Math.sin(t * 6 + tk.x) * 3;
+    const r = 30 + Math.sin(t * 6 + tk.x) * 4;
     const g = c.createRadialGradient(tk.x, tk.y, 0, tk.x, tk.y, r);
-    g.addColorStop(0, 'rgba(235, 255, 240, 1)');
-    g.addColorStop(0.25, 'rgba(90, 255, 150, 0.85)');
+    g.addColorStop(0, 'rgba(90, 255, 150, 0.35)');
     g.addColorStop(1, 'rgba(0, 255, 100, 0)');
     c.fillStyle = g;
     c.beginPath();
     c.arc(tk.x, tk.y, r, 0, Math.PI * 2);
     c.fill();
+    c.shadowColor = '#2bff7a';
+    c.shadowBlur = 10;
+    c.fillStyle = '#eafff0';
+    c.fillText(ws[tk.word] ?? '•', tk.x, tk.y);
+    c.shadowBlur = 0;
   }
+  c.textBaseline = 'alphabetic';
 }
 
 function drawBots(c: CanvasRenderingContext2D, t: number, open: HTMLImageElement[], closed: HTMLImageElement[]): void {
@@ -93,9 +176,11 @@ function drawPops(c: CanvasRenderingContext2D, dt: number): void {
   c.textAlign = 'center';
   for (const p of pops) {
     p.age += dt;
-    c.fillStyle = `rgba(200, 255, 215, ${Math.max(0, 1 - p.age / 1.2)})`;
-    c.fillText('+1 token', p.x, p.y - p.age * 30);
+    c.globalAlpha = Math.max(0, 1 - p.age / 1.2);
+    c.fillStyle = p.color;
+    c.fillText(p.text, p.x, p.y - p.age * 30);
   }
+  c.globalAlpha = 1;
   while (pops.length > 0 && (pops[0]?.age ?? 0) > 1.2) pops.shift();
 }
 
@@ -135,10 +220,7 @@ async function start(c: CanvasRenderingContext2D): Promise<void> {
     const t = ms / 1000;
     const dt = Math.min(0.05, (ms - last) / 1000);
     last = ms;
-    for (const { bot: i } of step(world, dt, t, Math.random)) {
-      const b = world.bots[i];
-      if (b) pops.push({ x: b.x, y: b.y - b.size * 0.7, age: 0 });
-    }
+    scoreBites(step(world, dt, t, Math.random), t);
     c.setTransform(1, 0, 0, 1, 0, 0);
     const lights = [
       ...world.bots.map((b) => ({ x: b.x, y: b.y, r: b.size * botScale(b) * 0.85 })),
