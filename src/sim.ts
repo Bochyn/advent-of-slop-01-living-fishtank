@@ -80,8 +80,7 @@ export function step(world: World, dt: number, t: number, rand: () => number): n
     }
     if (food) {
       // Steer straight at the token at a set speed. A spring here would trail a sinking token by c*v/k pixels
-      // and never close in.
-      [b.tx, b.ty] = [food.x, food.y];
+      // and never close in. The wander target stays untouched, so losers swim back to their own spot.
       const d = best || 1;
       const turn = Math.min(1, 3 * dt);
       b.vx += (((food.x - b.x) / d) * chaseSpeed - b.vx) * turn;
@@ -96,6 +95,10 @@ export function step(world: World, dt: number, t: number, rand: () => number): n
     if (speed > maxSpeed) [b.vx, b.vy] = [(b.vx / speed) * maxSpeed, (b.vy / speed) * maxSpeed];
     b.x += b.vx * dt;
     b.y += b.vy * dt;
+    // The glass: a fast eater would otherwise coast off-screen and grow where nobody sees it.
+    const m = 0.4 * b.size;
+    if (b.x < m || b.x > world.w - m) [b.x, b.vx] = [clamp(b.x, m, world.w - m), 0];
+    if (b.y < m || b.y > world.h - m) [b.y, b.vy] = [clamp(b.y, m, world.h - m), 0];
     b.grow = Math.max(0, b.grow - dt / GROW_SECONDS);
 
     if (food && best < 0.4 * b.size * botScale(b)) {

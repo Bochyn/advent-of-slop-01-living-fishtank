@@ -94,6 +94,28 @@ test('token cap drops oldest', () => {
   assert.equal(wd.tokens[0]?.x, 10);
 });
 
+test('bots never leave the tank while chasing', () => {
+  // A phone, with tokens dropped at the very bottom: the eater must not coast off-screen.
+  const wd = world([bot(40, 100), bot(340, 700)], 390, 844);
+  dropToken(wd, 360, 835);
+  dropToken(wd, 380, 840);
+  for (let i = 1; i <= 6 * 60; i++) {
+    step(wd, 1 / 60, i / 60, rand);
+    for (const b of wd.bots) {
+      const m = 0.4 * b.size;
+      assert.ok(b.x >= m && b.x <= 390 - m && b.y >= m && b.y <= 844 - m, `step ${i}: bot at ${b.x},${b.y}`);
+    }
+  }
+});
+
+test('losers return to their own target after a token is eaten', () => {
+  const wd = world([bot(300, 400), bot(50, 400)]);
+  dropToken(wd, 350, 400);
+  run(wd, 8);
+  const loser = wd.bots[1]!;
+  assert.ok(Math.hypot(loser.x - 50, loser.y - 400) < 40, `loser at ${loser.x},${loser.y}`);
+});
+
 test('hitBot picks topmost', () => {
   const wd = world([bot(500, 400), bot(510, 400)]);
   assert.equal(hitBot(wd, 505, 400), 1);

@@ -51,6 +51,8 @@ export function createRain() {
     },
 
     draw(ctx: CanvasRenderingContext2D, dt: number, lights: Light[]): void {
+      // A page that starts 0 px tall (an iframe, some in-app browsers) has a 0-sized layer, and drawing it throws.
+      if (layer.width === 0 || layer.height === 0) return;
       lctx.fillStyle = `rgba(0, 0, 0, ${1 - Math.pow(0.95, dt * 60)})`;
       lctx.fillRect(0, 0, layer.width, layer.height);
       // A 5% fade rounds to no change below 10/255, which leaves grey ghosts of every glyph. Subtracting 1 per

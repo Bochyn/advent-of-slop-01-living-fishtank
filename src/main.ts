@@ -131,6 +131,7 @@ async function start(c: CanvasRenderingContext2D): Promise<void> {
   const [open, closed] = await Promise.all([loadImages(BOTS.map((b) => b.open)), loadImages(BOTS.map((b) => b.closed))]);
   let last = performance.now();
   const frame = (ms: number): void => {
+    requestAnimationFrame(frame); // first, so one bad frame cannot stop the tank for good
     const t = ms / 1000;
     const dt = Math.min(0.05, (ms - last) / 1000);
     last = ms;
@@ -149,7 +150,6 @@ async function start(c: CanvasRenderingContext2D): Promise<void> {
     drawBots(c, t, open, closed);
     drawPops(c, dt);
     drawBubble(c, t);
-    requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 }
